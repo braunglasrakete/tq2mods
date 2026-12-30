@@ -9,9 +9,21 @@ Three optional gameplay mods and a browser tool for customizing movement and att
 | Download | What it changes |
 | --- | --- |
 | [Speed Builder](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/TQ2-Speed-Builder.html) | Choose movement and combat (attack) speed separately from 1.0× through 2.0× in 0.1 steps. Casting speed stays unchanged. |
-| [Triple Merchant Stock](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/03-TripleMerchantStock.zip) | Triples standard vendor offer counts and scavenger box quantities. Boxes may stack. |
-| [Better Merchant Rarity](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/04-BetterMerchantRarity.zip) | Enables Infrequent gear in 12 vendor equipment pools. Vendors already roll Rare items. Scavenger purchases retain their existing Rare and Infrequent chances. |
-| [Better Loot](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/05-BetterLoot.zip) | Raises the base shares of Rare, Infrequent and Epic items by 50% each. Common and Magic shares decrease proportionally. Level and encounter rules still apply. |
+| [Triple Merchant Stock](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/TripleMerchantStock.zip) | Triples standard vendor offer counts and scavenger box quantities. Boxes may stack. |
+| [Better Merchant Rarity](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/BetterMerchantRarity.zip) | Enables Infrequent gear in 12 vendor equipment pools. Vendors already roll Rare items. Scavenger purchases retain their existing Rare and Infrequent chances. |
+
+## Better Loot variants
+
+**Install only one Better Loot ZIP.** Each version changes the same loot table. Remove all three files of any previous variant, including the original `TQ2-Windows-BetterLoot_150_P` set, before switching.
+
+| Download | Increase for each of Rare, Infrequent and Epic | Multiple of base chance |
+| --- | ---: | ---: |
+| [BetterLoot50.zip](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/BetterLoot50.zip) | +50% | 1.5× |
+| [BetterLoot100.zip](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/BetterLoot100.zip) | +100% | 2× |
+| [BetterLoot200.zip](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/BetterLoot200.zip) | +200% | 3× |
+| [BetterLoot500.zip](https://raw.githubusercontent.com/braunglasrakete/tq2mods/main/BetterLoot500.zip) | +500% | 6× |
+
+BetterLoot50 retains the original bonus. Each variant keeps the total base weight constant by reducing Common and Magic proportionally. For example, a 1% base chance becomes 6% with BetterLoot500. Level, encounter and chest rules can still affect actual drops. These variants change rarity distribution, not total item count.
 
 ## Build your speed mod
 
