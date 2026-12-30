@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titan Quest II · Speed Builder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faefd9;background:radial-gradient(ellipse at top,#193a43,#091820 80%);min-height:100vh;font:16px/1.55 system-ui}
+main{width:min(94%,660px);padding:6vh 10px;margin:auto}small{color:#eabd76;letter-spacing:.18em;font-weight:650}h1{font:normal clamp(38px,7vw,54px) Georgia;margin:10px 0}
+section{padding:clamp(16px,4vw,30px);border:1px solid #517178;border-radius:12px;background:#102731;box-shadow:0 12px 40px #0003}
+p{color:#c3d6d9}code{color:#fff3dc;overflow-wrap:anywhere}label{display:block;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:18px;margin:24px 0}
+select,input,button,a{font:inherit;border-radius:6px;padding:12px;display:block;width:100%;margin-top:8px}
+select,input{background:#091e27;border:1px solid #58767e;color:#fff}select{font-size:21px}input{font-size:14px}
+button,a{cursor:pointer;background:#efc586;color:#112630;text-decoration:none;text-align:center;border:0;font-weight:700}
+a{background:#b4e3ce}button:disabled{opacity:.55;cursor:wait}#msg{margin:14px 0 0}footer{font-size:14px}
+[hidden]{display:none}:focus-visible{outline:3px solid #ffe3af;outline-offset:3px}
+</style>
+<main><small>TITAN QUEST II &nbsp; / &nbsp; PC</small><h1>Speed Builder</h1>
+<p>Choose your pace for travel and combat. Both settings go into one ZIP. Use 1.0× to keep a speed unchanged.</p>
+<section><label for="files">Original game files</label>
+<p>Hold Ctrl and select <code>TQ2-Windows.utoc</code> and <code>TQ2-Windows.ucas</code> from <code>TQ2&#92;Content&#92;Paks</code>.</p>
+<input id="files" type="file" multiple accept=".utoc,.ucas">
+<div class="grid"><label>Movement speed<select id="movement"><option value="10">1.0×</option><option value="11">1.1×</option><option value="12">1.2×</option><option value="13">1.3×</option><option value="14">1.4×</option><option value="15" selected>1.5×</option><option value="16">1.6×</option><option value="17">1.7×</option><option value="18">1.8×</option><option value="19">1.9×</option><option value="20">2.0×</option></select></label><label>Combat speed (attacks)<select id="attack"><option value="10">1.0×</option><option value="11">1.1×</option><option value="12">1.2×</option><option value="13">1.3×</option><option value="14">1.4×</option><option value="15" selected>1.5×</option><option value="16">1.6×</option><option value="17">1.7×</option><option value="18">1.8×</option><option value="19">1.9×</option><option value="20">2.0×</option></select></label></div>
+<button id="run">Build ZIP</button><p id="msg" role="status">Casting speed stays unchanged.</p>
+<a id="zip" hidden>Download ZIP</a></section>
+<footer><p>Open in Chrome or Edge. The builder reads the selected files locally and loads the ooz-wasm 2.0.0 decoder from jsDelivr. It does not upload game files or edit your installation.</p>
+<p>Close the game. Remove previous speed sets, then extract all three matching files into <code>TQ2&#92;Content&#92;Paks&#92;~mods</code>. To restore both defaults, remove the speed set.</p></footer></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),run=el('run'),msg=el('msg'),zip=el('zip');
+const inputs=['files','movement','attack'].map(el);
+function clearDownload(){
+ if(zip.href)URL.revokeObjectURL(zip.href);
+ zip.removeAttribute('href');zip.hidden=true;
+ msg.textContent='Ready when both game files are selected.';
+}
+inputs.forEach(input=>input.onchange=clearDownload);
+run.onclick=async()=>{
+ clearDownload();
+ const move=Number(el('movement').value),attack=Number(el('attack').value);
+ if(move===10&&attack===10){msg.textContent='Both speeds are at default. Remove any installed speed set to restore normal play.';return}
+ const files=Array.from(el('files').files),pick=ext=>files.find(f=>f.name.toLowerCase()==='tq2-windows.'+ext);
+ const toc=pick('utoc'),cas=pick('ucas');
+ if(!toc||!cas){msg.textContent='Select both original files in the same file dialog.';return}
+ for(const input of [...inputs,run])input.disabled=true;
+ try{
+  msg.textContent='Checking game version…';
+  check(toc.size===24414129,'Unsupported game index. Check for an updated builder.');
+  const t=new Uint8Array(await toc.arrayBuffer()),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',t));
+  check(Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')===target.index,'Game version mismatch. Check for an updated builder.');
+  const [offset,length,unpacked,codec]=target.row;
+  check(cas.size>=offset+length,'The game data file is incomplete.');
+  msg.textContent='Loading the decompression library…';
+  const module=await import('https://cdn.jsdelivr.net/npm/ooz-wasm@2.0.0/index.js');
+  const decode=module.decompress||module.default?.decompress;
+  check(decode&&codec===1,'Could not load ooz-wasm. Check your internet connection.');
+  const raw=new Uint8Array(await cas.slice(offset,offset+length).arrayBuffer());
+  const src=decode(raw,unpacked).slice(0,target.size);
+  msg.textContent='Checking the player record…';
+  const patch=make(t,target.id,src,move,attack);
+  link('zip',new Blob([archive(patch.files)],{type:'application/zip'}),'TQ2-Speed-M'+(move/10).toFixed(1)+'-A'+(attack/10).toFixed(1)+'.zip');
+  msg.textContent='Ready · Movement '+(move/10).toFixed(1)+'× · Attack '+(attack/10).toFixed(1)+'×';
+ }catch(e){msg.textContent='Build stopped. '+e.message}
+ finally{for(const input of [...inputs,run])input.disabled=false}
+};
+const target={"index": "ed82d43056e8a7198f2c6df7946202d23ea000832b7c23f7999710c194e88b4e", "row": [205665424, 2064, 3997, 1], "size": 3997, "id": 119349};
+const config={"di": "CgAAAC4uLy4uLy4uLwAHAAAA/////wEAAAD//////////wQAAAACAAAA//////////8FAAAAAwAAAP//////////BAAAAAQAAAD//////////wMAAAAFAAAA//////////8CAAAABgAAAP//////////AQAAAP//////////AAAAAAEAAAAAAAAA/////wAAAAAGAAAAGgAAAGRlc2NfdHEyX2NoYXJhY3Rlci51YXNzZXQADQAAAERlc2NyaXB0aW9ucwALAAAAQ2hhcmFjdGVycwAFAAAAQ29yZQAEAAAAVFEyAAgAAABDb250ZW50AA==", "pak": "CgAAAC4uLy4uLy4uLwAAAAAAAAAAAAAAAAABAAAAcgAAAAAAAAAIAAAAAAAAAAX+QFdTFm8SVVnnyaxVhlTxB8fpAQAAAHoAAAAAAAAABAAAAAAAAACQacp450UKKFFzQxs+UsXCUpnkcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhEm9aCwAAAAAAAAAAAAAAcgAAAAAAAACs6Ff8Bop5HKMkqZ44TwYp0YxsTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "cids": {"Both": ["TQ2-Windows-SpeedV2Both_P", "2/joVnfy7/w="], "Movement": ["TQ2-Windows-SpeedV2Movement_P", "oWV+NecrvaA="], "Attack": ["TQ2-Windows-SpeedV2Attack_P", "gNubt+EZrqc="]}},bin=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),txt=s=>new TextEncoder().encode(s),z=n=>new Uint8Array(n),num=(n,k=4)=>Uint8Array.from({length:k},(_,i)=>Math.floor(n/256**i)&255),u=(b,p)=>new DataView(b.buffer,b.byteOffset,b.length).getUint32(p,true),cat=(...bs)=>{let b=z(bs.reduce((n,x)=>n+x.length,0)),p=0;for(let x of bs){b.set(x,p);p+=x.length}return b};
+function link(id,blob,file){let e=el(id);if(e.href)URL.revokeObjectURL(e.href);e.href=URL.createObjectURL(blob);e.download=file;e.hidden=false}
+function check(ok,s='Unexpected player data layout.'){if(!ok)throw Error(s)}
+function checksum(b){
+ const iv=[0x6A09E667,0xBB67AE85,0x3C6EF372,0xA54FF53A,0x510E527F,0x9B05688C,0x1F83D9AB,0x5BE0CD19];
+ function compress(v,d,i,f){
+ let buf=z(64);buf.set(d);let m=Array.from({length:16},(_,i)=>u(buf,4*i)),s=[...v,...iv.slice(0,4),i,0,d.length,f];
+ function g(a,b,c,d,k){for(let [x,r,t] of [[m[k],16,12],[m[k+1],8,7]]){
+ s[a]=(s[a]+s[b]+x)|0;let w=s[d]^s[a];s[d]=w>>>r|w<<(32-r);s[c]=(s[c]+s[d])|0;w=s[b]^s[c];s[b]=w>>>t|w<<(32-t)}}
+ for(let r=0;r<7;r++){for(let k=0;k<4;k++)g(k,k+4,k+8,k+12,k*2);
+ for(let k=0;k<4;k++)g(k,4+(k+1)%4,8+(k+2)%4,12+(k+3)%4,8+k*2);
+ m=[2,6,3,10,7,0,4,13,1,11,12,5,9,14,15,8].map(x=>m[x])}
+ return v.map((_,j)=>(s[j]^s[j+8])>>>0)}
+ function tree(d,i,f){if(d.length<=1024){let v=iv;for(let k=0;k<d.length;k+=64)v=compress(v,d.slice(k,k+64),i,(k?0:1)|(k+64>=d.length?2|f:0));return v}
+ let n=2**Math.floor(Math.log2(d.length-1));return compress(iv,cat(...[...tree(d.slice(0,n),i,0),...tree(d.slice(n),i+n/1024,0)].map(x=>num(x))),0,4|f)}
+ return cat(...tree(b,0,8).slice(0,5).map(x=>num(x)))}
+function imports(t,b){
+ const pos=u(b,48),n=u(b,pos);if(!n)return z(0);
+ let p=pos+16+n*8,q=p+2*n;const decode=new TextDecoder(),names=[];
+ for(let i=0;i<n;i++){let len=b[p]*256+b[p+1];p+=2;check(len<32768);names.push(decode.decode(b.slice(q,q+len)).toLowerCase());q+=len}
+ check(q+4*n===u(b,4));const keys=new Map();
+ p=144+22*u(t,24)+4*(u(t,84)+u(t,96))+12*u(t,28)+32*u(t,36);
+ p+=4+u(t,p);const dirs=p+4;p+=4+16*u(t,p);const files=p+4;p+=4+12*u(t,p);let count=u(t,p);p+=4;
+ const strings=[];for(let i=0;i<count;i++){let l=u(t,p);p+=4;strings.push(decode.decode(t.subarray(p,p+l-1)));p+=l}
+ function walk(i,path){while(i!==4294967295){let k=dirs+16*i,j=u(t,k),dir=path+(j===4294967295?'':strings[j]+'/');walk(u(t,k+4),dir);
+ for(let f=u(t,k+12);f!==4294967295;){let h=files+12*f,file=strings[u(t,h)];f=u(t,h+4);if(!file.endsWith('.uasset'))continue;
+ let key=(dir+file.slice(0,-7)).replace(/^TQ2\/Content\//,'/Game/').replace(/^TQ2\/Saved\/JsonDataCache\/Game\//,'/JsonData/').replace(/^Engine\/Content\//,'/Engine/').toLowerCase();
+ keys.set(key,144+12*u(t,h+8))}
+ i=u(t,k+8)}}
+ walk(0,'');return cat(...names.map(name=>{let k=keys.get(name);check(k&&t[k+11]===1,'Unresolved player dependency.');return t.slice(k,k+8)}))}
+function make(t,id,src,move,attack){
+ check([move,attack].every(n=>Number.isInteger(n)&&n>=10&&n<=20));
+ const pos=t.length-24*(u(t,24)-id);check(checksum(src).every((v,k)=>t[pos+k]===v),'Player description checksum mismatch.');
+ const b=src.slice(),v=new DataView(b.buffer),str=new TextDecoder('latin1').decode(b),changes=[];
+ function patch(key,min,max,tenths){
+ const s=key+'\0';let hits=0;
+ for(let p=str.indexOf(s,u(b,4));p>=0;p=str.indexOf(s,p+1)){
+ if(u(b,p-4)!==s.length)continue;
+ hits++;
+ const q=p+s.length+2,old=v.getFloat32(q,true);check(!b[q-1]&&!b[q-2]&&old>=min&&old<=max&&u(b,q+4)<512,'Could not verify '+key+'.');
+ const val=old*tenths/10;
+ if(b[p-29]===0&&u(b,p-32)>0&&u(b,p-32)<64){
+ const len=u(b,p-32),a=p-32-len;if(b[p-33]===0&&a>=0&&u(b,a-4)===len&&len>1){
+ const formula=str.slice(a,p-33);check(Number(formula)===old&&String(val).length===len-1,'Variable speed formula needs inspection.');b.set(txt(String(val)),a)}}
+ v.setFloat32(q,val,true);if(hits===1)changes.push(key+' '+old+' → '+val)}check(hits>0&&hits<=4,'Could not isolate '+key+'.')}
+ if(move!==10)patch('Move Speed',100,1200,move);
+ if(attack!==10)patch('Attack Speed Scaling',0.25,3,attack);
+ const [name,enc]=config.cids.Both,c=bin(enc),di=bin(config.di),key=t.slice(144+12*id,156+12*id),imp=imports(t,b);
+ let h=cat(num(0x496f436e),num(5),c,num(1),key.slice(0,8),num(16+imp.length),num(imp.length/8),num(imp.length?16:0),z(8),imp,z(20));
+ h=cat(h,num(h.length+16,8),num(4,8),z(4));h=cat(h,z((16-h.length%16)%16));
+ const block=(p,l)=>cat(num(p,5),num(l,3),num(l,3),z(1)),be=n=>num(n,5).reverse();
+ const toc=cat(t.slice(0,16),...[8,144,2,2,12,0,32,65536,di.length,1].map(x=>num(x)),c,z(16),num(8),z(4),z(8).fill(255),z(48),key,c,num(6<<24),be(0),be(b.length),be(65536),be(h.length),block(0,b.length),block(b.length,h.length),di,checksum(b),z(4),checksum(h),z(4));
+ return {changes,files:{[name+'.pak']:bin(config.pak),[name+'.ucas']:cat(b,h),[name+'.utoc']:toc}}}
+function archive(files){
+ const blocks=[],index=[];let offset=0;
+ for(const [name,b] of Object.entries(files)){let crc=-1;for(let x of b){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+ const label=txt(name),core=cat(num(20,2),z(6),num(33,2),num((~crc)>>>0),num(b.length),num(b.length),num(label.length,2),z(2)),entry=cat(num(0x04034b50),core,label,b);
+ blocks.push(entry);index.push(cat(num(0x02014b50),num(20,2),core,z(10),num(offset),label));offset+=entry.length}
+ const dir=cat(...index);return cat(...blocks,dir,num(0x06054b50),z(4),num(index.length,2),num(index.length,2),num(dir.length),num(offset),z(2))}
+</script></html>
