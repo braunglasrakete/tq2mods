@@ -1,0 +1,28 @@
+name: Publish v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the three archives
+        run: |
+          for f in 03-TripleMerchantStock.zip 04-BetterMerchantRarity.zip 05-BetterLoot.zip; do
+            unzip -t "$f"
+          done
+      - name: Publish the four downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Titan Quest II mods and Speed Builder 1.0" \
+            --notes "Works with the latest PC Early Access version tested on December 30, 2026. Download the HTML builder for independent movement and attack settings from 1.0× to 2.0×. The three ZIPs are optional. See the README for installation and testing details." \
+            TQ2-Speed-Builder.html 03-TripleMerchantStock.zip 04-BetterMerchantRarity.zip 05-BetterLoot.zip
